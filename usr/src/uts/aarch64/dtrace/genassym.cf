@@ -1,0 +1,6 @@
+include <sys/cpuvar.h>
+include <sys/dtrace.h>
+
+define	CPU_DTRACE_BADADDR	CPU_DTRACE_BADADDR
+define	DTRACE_INVOP_NOP	DTRACE_INVOP_NOP
+define	DTRACE_INVOP_RET	DTRACE_INVOP_RET

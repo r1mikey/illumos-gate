@@ -28,7 +28,7 @@
 # Copyright 2019 RackTop Systems
 # Copyright 2019 Peter Tribble.
 # Copyright 2021 Oxide Computer Company
-# Copyright 2024 Michael van der Westhuizen
+# Copyright 2026 Michael van der Westhuizen
 #
 
 #
@@ -404,7 +404,7 @@ DRV_KMODS	+= viorand
 #
 #	DTrace and DTrace Providers
 #
-#DRV_KMODS	+= dtrace
+DRV_KMODS	+= dtrace
 #DRV_KMODS	+= fbt
 #DRV_KMODS	+= lockstat
 #DRV_KMODS	+= profile
