@@ -26,7 +26,7 @@
  * Copyright (c) 2012 by Delphix. All rights reserved.
  * Copyright 2017 Hayashi Naoyuki
  * Copyright 2017 Joyent, Inc.
- * Copyright 2022 Michael van der Westhuizen
+ * Copyright 2026 Michael van der Westhuizen
  */
 
 #ifndef _SYS_DTRACE_IMPL_H
@@ -910,7 +910,11 @@ typedef struct dtrace_mstate {
 	uintptr_t dtms_scratch_ptr;		/* current scratch pointer */
 	size_t dtms_scratch_size;		/* scratch size */
 	uint32_t dtms_present;			/* variables that are present */
+#if defined(__aarch64__)
+	uint64_t dtms_arg[6];			/* cached arguments */
+#else
 	uint64_t dtms_arg[5];			/* cached arguments */
+#endif
 	dtrace_epid_t dtms_epid;		/* current EPID */
 	uint64_t dtms_timestamp;		/* cached timestamp */
 	hrtime_t dtms_walltimestamp;		/* cached wall timestamp */
@@ -1278,6 +1282,25 @@ extern void dtrace_probe_error(dtrace_state_t *, dtrace_epid_t, int, int,
 extern int dtrace_assfail(const char *, const char *, int);
 extern int dtrace_attached(void);
 extern hrtime_t dtrace_gethrestime();
+
+#if defined(__aarch64__)
+/*
+ * Text patching for the dtrace providers on aarch64, where patching
+ * needs a writable alias and cache maintenance is non-trivial.
+ *
+ * The logical patching operation is pinned to one CPU between
+ * dtrace_text_patch_begin() and dtrace_text_patch_end(), across the
+ * explicit dtrace_text_flush() once patching is done and the
+ * dtrace_sync() that follows it, so that one DSB in the flush
+ * completes every clean the batch issued.
+ */
+extern uint32_t *dtrace_text_alias(uintptr_t, pfn_t *);
+extern void dtrace_text_release(pfn_t);
+extern void dtrace_patch_text(uintptr_t, uint32_t *, uint32_t);
+extern void dtrace_text_flush(void);
+extern void dtrace_text_patch_begin(void);
+extern void dtrace_text_patch_end(void);
+#endif
 
 #ifdef __sparc
 extern void dtrace_flush_windows(void);

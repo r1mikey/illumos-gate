@@ -165,38 +165,6 @@
 	ret
 	SET_SIZE(_remque)
 
-	/*
-	 * dtrace_icookie_t
-	 * dtrace_interrupt_disable(void)
-	 */
-	ENTRY(dtrace_interrupt_disable)
-	mrs	x0, daif
-	and	x0, x0,  #DAIF_IRQ
-	msr	daifset, #DAIF_SETCLEAR_IRQ
-	ret
-	SET_SIZE(dtrace_interrupt_disable)
-
-	/*
-	 * void
-	 * dtrace_interrupt_enable(dtrace_icookie_t cookie)
-	 */
-	ENTRY(dtrace_interrupt_enable)
-	ands	x0, x0, #DAIF_IRQ
-	b.ne	0f
-	msr	daifclr, #DAIF_SETCLEAR_IRQ
-0:	ret
-	SET_SIZE(dtrace_interrupt_enable)
-
-	ENTRY(dtrace_membar_consumer)
-	dmb	ish
-	ret
-	SET_SIZE(dtrace_membar_consumer)
-
-	ENTRY(dtrace_membar_producer)
-	dmb	ish
-	ret
-	SET_SIZE(dtrace_membar_producer)
-
 	ENTRY_NP(return_instr)
 	ret
 	SET_SIZE(return_instr)
