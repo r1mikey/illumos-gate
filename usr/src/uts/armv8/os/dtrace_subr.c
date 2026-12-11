@@ -27,8 +27,14 @@
 /*
  * Copyright (c) 2011, Joyent, Inc. All rights reserved.
  */
+/*
+ * Copyright 2026 Michael van der Westhuizen
+ */
 
 #include <sys/dtrace.h>
+#include <sys/atomic.h>
+#include <sys/byteorder.h>
+#include <sys/systm.h>
 #include <sys/x_call.h>
 #include <sys/cmn_err.h>
 #include <sys/trap.h>
@@ -141,16 +147,118 @@ dtrace_xcall(processorid_t cpu, dtrace_xcall_t func, void *arg)
 	kpreempt_enable();
 }
 
+/*
+ * Text patching on Arm systems.
+ *
+ * Providers patch every patchpoint via dtrace_patch_text, which only
+ * cleans the patched data cache line when data cache cleaning is
+ * required (i.e. when CTR_EL0.IDC is 0b0).  If the data cache line
+ * needs to be cleaned, it is cleaned to the point of unification.
+ *
+ * The caller then flushes all patchpoint writes using
+ * dtrace_text_flush.  If data cache cleaning was required, patching
+ * threads may have migrated to different CPUs, so an xcall is used
+ * so that all CPUs can ensure that writes have completed (DSB).
+ * With that done, if the instruction cache requires invalidation
+ * (i.e. CTR_EL0.DIC is 0b0), the whole instruction cache is
+ * invalidated to the point of unification, followed by ensuring
+ * that writes have completed (another DSB).  If the instruction
+ * cache does not require invalidation (i.e. when CTR_EL0.DIC is
+ * 0b1), we simply ensure that all writes have been completed (DSB).
+ *
+ * The caller then calls dtrace_sync, which xcalls to all CPUs to
+ * synchronise the instruction stream (effectively discarding
+ * prefetched instructions and cancelling speculation).
+ *
+ * There are simpler ways to do this, but those create cache
+ * maintenance storms on large systems.
+ */
+static volatile uint_t dtrace_text_init_done;
+static boolean_t dtrace_dcache_need_clean = B_TRUE;
+static boolean_t dtrace_icache_need_inval = B_TRUE;
+
+static void
+dtrace_text_init(void)
+{
+	uint64_t ctr = read_ctr_el0();
+
+	if (CTR_IDC(ctr) != 0) {
+		dtrace_dcache_need_clean = B_FALSE;
+	}
+	if (CTR_DIC(ctr) != 0) {
+		dtrace_icache_need_inval = B_FALSE;
+	}
+	atomic_or_uint(&dtrace_text_init_done, 1);
+}
+
+void
+dtrace_patch_text(uintptr_t patchpoint, uint32_t *wp, uint32_t instr)
+{
+	if (dtrace_text_init_done == 0) {
+		dtrace_text_init();
+	}
+
+	*wp = LE_32(instr);
+
+	if (dtrace_dcache_need_clean) {
+		clean_data_cache_pou(patchpoint);
+	}
+}
+
+static void
+dtrace_dsb_func(void)
+{
+	dsb(ish);
+}
+
+void
+dtrace_text_flush(void)
+{
+	if (dtrace_text_init_done == 0) {
+		dtrace_text_init();
+	}
+
+	if (dtrace_dcache_need_clean) {
+		/*
+		 * The patching thread may have migrated, so cleans
+		 * may have been issued from several CPUs.  A DSB
+		 * completes only the issuing CPU's maintenance, so
+		 * rendezvous every CPU to execute one before
+		 * invalidating.
+		 */
+		dtrace_xcall(DTRACE_CPUALL, (dtrace_xcall_t)dtrace_dsb_func,
+		    NULL);
+	}
+
+	if (dtrace_icache_need_inval) {
+		/*
+		 * Pin so the invalidate and the DSB completing it
+		 * issue from one CPU.  Complete the patch stores and
+		 * any cleans before invalidating, or a refetch in
+		 * between can cache the old instruction with no
+		 * further invalidate to come.
+		 */
+		kpreempt_disable();
+		dsb(ish);
+		invalidate_instruction_cache_allis();
+		dsb(ish);
+		kpreempt_enable();
+	} else {
+		dsb(ish);
+	}
+}
+
 static void
 dtrace_sync_func(void)
 {
-	membar_consumer();
+	dtrace_membar_consumer();
+	isb();
 }
 
 void
 dtrace_sync(void)
 {
-	membar_producer();
+	dtrace_membar_producer();
 	dtrace_xcall(DTRACE_CPUALL, (dtrace_xcall_t)dtrace_sync_func, NULL);
 }
 

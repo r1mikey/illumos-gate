@@ -25,6 +25,9 @@
  * Copyright (c) 2012, 2014 by Delphix. All rights reserved.
  * Copyright 2023 Oxide Computer Company
  */
+/*
+ * Copyright 2026 Michael van der Westhuizen
+ */
 
 /*
  * DTrace - Dynamic Tracing for Solaris
@@ -6919,8 +6922,13 @@ dtrace_store_by_ref(dtrace_difo_t *dp, caddr_t tomax, size_t size,
  * subsequent probe-context DTrace activity emanates.
  */
 void
+#if defined(__aarch64__)
+dtrace_probe(dtrace_id_t id, uintptr_t arg0, uintptr_t arg1,
+    uintptr_t arg2, uintptr_t arg3, uintptr_t arg4, uintptr_t arg5)
+#else
 dtrace_probe(dtrace_id_t id, uintptr_t arg0, uintptr_t arg1,
     uintptr_t arg2, uintptr_t arg3, uintptr_t arg4)
+#endif
 {
 	processorid_t cpuid;
 	dtrace_icookie_t cookie;
@@ -6991,6 +6999,9 @@ dtrace_probe(dtrace_id_t id, uintptr_t arg0, uintptr_t arg1,
 	mstate.dtms_arg[2] = arg2;
 	mstate.dtms_arg[3] = arg3;
 	mstate.dtms_arg[4] = arg4;
+#if defined(__aarch64__)
+	mstate.dtms_arg[5] = arg5;
+#endif
 
 	flags = (volatile uint16_t *)&cpu_core[cpuid].cpuc_dtrace_flags;
 
@@ -11492,12 +11503,14 @@ dtrace_ecb_create_enable(dtrace_probe_t *probe, void *arg)
 			return (DTRACE_MATCH_FAIL);
 		}
 
+#if !defined(__aarch64__)
 		/*
-		 * As we have changed ECB state on potentially an active
-		 * consumer, issue a dtrace_sync() to assure that all CPUs
+		 * As we have changed ECB state, potentially on an active
+		 * consumer, issue a dtrace_sync to ensure that all CPUs
 		 * have seen it.
 		 */
 		dtrace_sync();
+#endif
 	}
 
 	return (DTRACE_MATCH_NEXT);
@@ -12353,8 +12366,14 @@ dtrace_enabling_match(dtrace_enabling_t *enab, int *nmatched)
 		 * If a provider failed to enable a probe then get out and
 		 * let the consumer know we failed.
 		 */
-		if ((matched = dtrace_probe_enable(&ep->dted_probe, enab)) < 0)
+		matched = dtrace_probe_enable(&ep->dted_probe, enab);
+		if (matched < 0) {
+#if defined(__aarch64__)
+			dtrace_text_flush();
+			dtrace_sync();
+#endif
 			return (EBUSY);
+		}
 
 		total_matched += matched;
 
@@ -12378,10 +12397,18 @@ dtrace_enabling_match(dtrace_enabling_t *enab, int *nmatched)
 				    enab->dten_error);
 			}
 
+#if defined(__aarch64__)
+			dtrace_text_flush();
+			dtrace_sync();
+#endif
 			return (enab->dten_error);
 		}
 	}
 
+#if defined(__aarch64__)
+	dtrace_text_flush();
+	dtrace_sync();
+#endif
 	enab->dten_probegen = dtrace_probegen;
 	if (nmatched != NULL)
 		*nmatched = total_matched;
@@ -12593,6 +12620,10 @@ dtrace_enabling_reap(void)
 		}
 	}
 
+#if defined(__aarch64__)
+	dtrace_text_flush();
+	dtrace_sync();
+#endif
 	mutex_exit(&dtrace_lock);
 	mutex_exit(&cpu_lock);
 }
@@ -14311,6 +14342,10 @@ dtrace_state_go(dtrace_state_t *state, processorid_t *cpu)
 				dtrace_ecb_disable(ecb);
 			}
 
+#if defined(__aarch64__)
+			dtrace_text_flush();
+			dtrace_sync();
+#endif
 			rval = EIO;
 			goto err;
 		}
@@ -14320,6 +14355,9 @@ dtrace_state_go(dtrace_state_t *state, processorid_t *cpu)
 	 * We have just enabled a bunch of ECBs; make sure that all CPUs
 	 * have seen it before progressing.
 	 */
+#if defined(__aarch64__)
+	dtrace_text_flush();
+#endif
 	dtrace_sync();
 
 	if (opt[DTRACEOPT_STATUSRATE] > dtrace_statusrate_max)
@@ -14382,8 +14420,13 @@ dtrace_state_go(dtrace_state_t *state, processorid_t *cpu)
 	ASSERT(state->dts_buffer[*cpu].dtb_flags & DTRACEBUF_INACTIVE);
 	state->dts_buffer[*cpu].dtb_flags &= ~DTRACEBUF_INACTIVE;
 
+#if defined(__aarch64__)
+	dtrace_probe(dtrace_probeid_begin,
+	    (uint64_t)(uintptr_t)state, 0, 0, 0, 0, 0);
+#else
 	dtrace_probe(dtrace_probeid_begin,
 	    (uint64_t)(uintptr_t)state, 0, 0, 0, 0);
+#endif
 	dtrace_interrupt_enable(cookie);
 	/*
 	 * We may have had an exit action from a BEGIN probe; only change our
@@ -14480,8 +14523,13 @@ dtrace_state_stop(dtrace_state_t *state, processorid_t *cpu)
 
 	cookie = dtrace_interrupt_disable();
 	*cpu = CPU->cpu_id;
+#if defined(__aarch64__)
+	dtrace_probe(dtrace_probeid_end,
+	    (uint64_t)(uintptr_t)state, 0, 0, 0, 0, 0);
+#else
 	dtrace_probe(dtrace_probeid_end,
 	    (uint64_t)(uintptr_t)state, 0, 0, 0, 0);
+#endif
 	dtrace_interrupt_enable(cookie);
 
 	state->dts_activity = DTRACE_ACTIVITY_STOPPED;
@@ -14655,6 +14703,9 @@ dtrace_state_destroy(dtrace_state_t *state)
 	 * Before we free the buffers, perform one more sync to assure that
 	 * every CPU is out of probe context.
 	 */
+#if defined(__aarch64__)
+	dtrace_text_flush();
+#endif
 	dtrace_sync();
 
 	dtrace_buffer_free(state->dts_buffer);
@@ -15993,12 +16044,20 @@ void
 dtrace_suspend(void)
 {
 	dtrace_probe_foreach(offsetof(dtrace_pops_t, dtps_suspend));
+#if defined(__aarch64__)
+	dtrace_text_flush();
+	dtrace_sync();
+#endif
 }
 
 void
 dtrace_resume(void)
 {
 	dtrace_probe_foreach(offsetof(dtrace_pops_t, dtps_resume));
+#if defined(__aarch64__)
+	dtrace_text_flush();
+	dtrace_sync();
+#endif
 }
 
 static int

@@ -25,7 +25,7 @@
  */
 
 /*
- * Copyright 2022 Michael van der Westhuizen
+ * Copyright 2026 Michael van der Westhuizen
  * Copyright 2017 Hayashi Naoyuki
  * Copyright 2018 Joyent, Inc.
  * Copyright (c) 2013 by Delphix. All rights reserved.
@@ -2087,8 +2087,13 @@ extern dtrace_id_t dtrace_probe_lookup(dtrace_provider_id_t, const char *,
 extern dtrace_id_t dtrace_probe_create(dtrace_provider_id_t, const char *,
     const char *, const char *, int, void *);
 extern void *dtrace_probe_arg(dtrace_provider_id_t, dtrace_id_t);
+#if defined(__aarch64__)
+extern void dtrace_probe(dtrace_id_t, uintptr_t arg0, uintptr_t arg1,
+    uintptr_t arg2, uintptr_t arg3, uintptr_t arg4, uintptr_t arg5);
+#else
 extern void dtrace_probe(dtrace_id_t, uintptr_t arg0, uintptr_t arg1,
     uintptr_t arg2, uintptr_t arg3, uintptr_t arg4);
+#endif
 
 /*
  * DTrace Meta Provider API
