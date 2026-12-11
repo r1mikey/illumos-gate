@@ -145,6 +145,7 @@ static void
 dtrace_sync_func(void)
 {
 	membar_consumer();
+	isb();
 }
 
 void

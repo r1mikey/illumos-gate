@@ -14311,6 +14311,9 @@ dtrace_state_go(dtrace_state_t *state, processorid_t *cpu)
 				dtrace_ecb_disable(ecb);
 			}
 
+#if defined(__aarch64__)
+			dtrace_sync();
+#endif
 			rval = EIO;
 			goto err;
 		}
@@ -15993,12 +15996,18 @@ void
 dtrace_suspend(void)
 {
 	dtrace_probe_foreach(offsetof(dtrace_pops_t, dtps_suspend));
+#if defined(__aarch64__)
+	dtrace_sync();
+#endif
 }
 
 void
 dtrace_resume(void)
 {
 	dtrace_probe_foreach(offsetof(dtrace_pops_t, dtps_resume));
+#if defined(__aarch64__)
+	dtrace_sync();
+#endif
 }
 
 static int

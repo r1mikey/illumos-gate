@@ -26,7 +26,7 @@
  * Copyright (c) 2012 by Delphix. All rights reserved.
  * Copyright 2017 Hayashi Naoyuki
  * Copyright 2017 Joyent, Inc.
- * Copyright 2022 Michael van der Westhuizen
+ * Copyright 2026 Michael van der Westhuizen
  */
 
 #ifndef _SYS_DTRACE_IMPL_H
@@ -1278,6 +1278,28 @@ extern void dtrace_probe_error(dtrace_state_t *, dtrace_epid_t, int, int,
 extern int dtrace_assfail(const char *, const char *, int);
 extern int dtrace_attached(void);
 extern hrtime_t dtrace_gethrestime();
+
+#if defined(__aarch64__)
+/*
+ * aarch64 text patching for the DTrace providers (FBT, SDT).
+ * Defined in aarch64/dtrace/dtrace_isa.c. dtrace_text_alias()
+ * resolves the segkpm writable alias of a patchpoint, once per
+ * probe at creation time, and dtrace_text_release() releases the
+ * mapping when the probe is destroyed; dtrace_patch_text()
+ * writes one instruction through a cached alias, calling nothing
+ * FBT can probe; dtrace_sync_text() does the cache maintenance
+ * for a batch of patchpoints. DTRACE_PATCH_BATCH is the number
+ * of patchpoints synced in one dtrace_sync_text() call;
+ * providers collect addresses into a stack array of this size
+ * and sync in chunks if the chain is longer. The value is
+ * chosen for stack usage: 16 uintptr_t is 128 bytes.
+ */
+extern uint32_t *dtrace_text_alias(uintptr_t, pfn_t *);
+extern void dtrace_text_release(pfn_t);
+extern void dtrace_patch_text(uint32_t *, uint32_t);
+extern void dtrace_sync_text(const uintptr_t *, size_t);
+#define	DTRACE_PATCH_BATCH	16
+#endif
 
 #ifdef __sparc
 extern void dtrace_flush_windows(void);
