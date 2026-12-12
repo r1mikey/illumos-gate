@@ -505,7 +505,7 @@ _sys_rtt_preempt_ret:
 	cmp	x3, x2
 	b.lo	2f
 1:
-	__RESTORE_REGS_EL0
+	__RESTORE_REGS_EL1
 	eret
 
 2:	str	x1, [sp, #REGOFF_PC]
