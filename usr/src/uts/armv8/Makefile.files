@@ -28,7 +28,7 @@ CORE_OBJS_FDT +=		\
 	prom_emul_fdt.o
 
 CORE_OBJS +=			\
-	aarch64_subr.o		\
+	armv8_subr.o		\
 	cpuid_mach.o		\
 	ddi_aarch64.o		\
 	efirt_machdep.o		\
@@ -228,7 +228,7 @@ ACPINEX_OBJS +=			\
 ACPIPWRBTN_OBJS +=	acpipwrbtn.o
 
 ASSYM_DEPS +=			\
-	aarch64_subr.o		\
+	armv8_subr.o		\
 	copy.o			\
 	exceptions.o		\
 	kdi_asm.o		\
