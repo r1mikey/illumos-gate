@@ -53,18 +53,6 @@
 	SET_SIZE(dtrace_getfp)
 
 	/*
-	 * uint64_t
-	 * dtrace_getvmreg(uint_t, volatile uint16_t *)
-	 *
-	 * Implemented in C in dtrace_isa.c (Step 3), like SPARC;
-	 * this stub panics until then.
-	 */
-	ENTRY_NP(dtrace_getvmreg)
-	ldr	x0, .Ldtrace_getvmreg_msg
-	bl	panic
-	SET_SIZE(dtrace_getvmreg)
-
-	/*
 	 * uint32_t
 	 * dtrace_cas32(uint32_t *, uint32_t, uint32_t)
 	 */
@@ -239,20 +227,12 @@
 	b	dtrace_probe
 	SET_SIZE(dtrace_probe_error)
 
-	.data
-.dtrace_getvmreg_msg:
-	.asciz	"dtrace_getvmreg: not implemented"
-
-	.text
 	/*
-	 * Literal pool. The getvmreg message lives in .data and
-	 * dtrace_probeid_error lives in genunix, both possibly
-	 * more than 4GB from .text, beyond adrp's reach, so they
-	 * are loaded from here instead. The pointers are filled
-	 * in by ABS64 relocations, which have no range limit.
+	 * Literal pool. dtrace_probeid_error lives in genunix,
+	 * possibly more than 4GB from .text, beyond adrp's reach,
+	 * so it is loaded from here instead. The pointer is filled
+	 * in by an ABS64 relocation, which has no range limit.
 	 */
 	.balign 8
-.Ldtrace_getvmreg_msg:
-	.xword	.dtrace_getvmreg_msg
 .Ldtrace_probeid_error:
 	.xword	dtrace_probeid_error

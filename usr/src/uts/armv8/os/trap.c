@@ -478,22 +478,27 @@ trap(uint16_t ec, uint64_t esr, caddr_t addr, struct regs *rp)
 	ASSERT((ec == T_AST) || (ec == ESR_EC(esr)));
 
 	/*
-	 * XXXARM: Why are these DTrace bits handled here?
+	 * DTrace fault handling lives here, in the first C entry
+	 * after the trap, because it must run before anything
+	 * that could trace or sleep: probe context may be
+	 * interrupt context, so a faulting probe access cannot
+	 * take a page fault (a valid but non-resident user page
+	 * must report BADADDR, not be paged in). This mirrors
+	 * x86, where the same check is in the trap entry
+	 * (i86pc/ml/locore.S:250).
 	 */
 	ASSERT(interrupts_disabled());
 
 	if (DTRACE_CPUFLAG_ISSET(CPU_DTRACE_NOFAULT)) {
-		ASSERT(!USERMODE(rp->r_spsr));
+		VERIFY(!USERMODE(rp->r_spsr));
 		switch (ec) {
-		case T_DATA_ABORT:
 		case T_NV2_DATA_ABORT:
 			DTRACE_CPUFLAG_SET(CPU_DTRACE_BADADDR);
 			cpu_core[CPU->cpu_id].cpuc_dtrace_illval =
 			    (uintptr_t)addr;
 			break;
 		default:
-			DTRACE_CPUFLAG_SET(CPU_DTRACE_ILLOP);
-			break;
+			panic("bad DTrace trap");
 		}
 		rp->r_pc += 4;
 		return (0);
