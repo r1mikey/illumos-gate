@@ -35,6 +35,8 @@
 extern "C" {
 #endif
 
+#define	FBT_GAP	128
+
 /*
  * This file describes the cpu's privileged register set, and
  * how the machine state is saved on the stack when a trap occurs.
@@ -143,7 +145,7 @@ struct regs {
 	stp	fp, x17, [sp, #REGOFF_SAVFP];
 
 #define	__SAVE_REGS_EL1				\
-	sub	sp, sp, #REG_FRAME;		\
+	sub	sp, sp, #(REG_FRAME + FBT_GAP);	\
 	stp	x0, x1, [sp, #REGOFF_X0];	\
 	stp	x2, x3, [sp, #REGOFF_X2];	\
 	stp	x4, x5, [sp, #REGOFF_X4];	\
@@ -159,7 +161,7 @@ struct regs {
 	stp	x24, x25, [sp, #REGOFF_X24];	\
 	stp	x26, x27, [sp, #REGOFF_X26];	\
 	stp	x28, x29, [sp, #REGOFF_X28];	\
-	add	x16, sp, #REG_FRAME;		\
+	add	x16, sp, #(REG_FRAME + FBT_GAP);	\
 	stp	x30, x16, [sp, #REGOFF_X30];	\
 	mrs	x17, elr_el1;			\
 	mrs	x18, spsr_el1;			\
@@ -215,14 +217,16 @@ struct regs {
 	ldp	x10, x11, [sp, #REGOFF_X10];	\
 	ldp	x12, x13, [sp, #REGOFF_X12];	\
 	ldp	x14, x15, [sp, #REGOFF_X14];	\
-	ldp	x16, x17, [sp, #REGOFF_X16];	\
 	ldp	x18, x19, [sp, #REGOFF_X18];	\
 	ldp	x20, x21, [sp, #REGOFF_X20];	\
 	ldp	x22, x23, [sp, #REGOFF_X22];	\
 	ldp	x24, x25, [sp, #REGOFF_X24];	\
 	ldp	x26, x27, [sp, #REGOFF_X26];	\
 	ldp	x28, x29, [sp, #REGOFF_X28];	\
-	add	sp, sp, #REG_FRAME
+	mov	x16, sp;			\
+	ldr	x17, [sp, #REGOFF_SP];		\
+	mov	sp, x17;			\
+	ldp	x16, x17, [x16, #REGOFF_X16]
 
 #endif	/* _MACHDEP */
 
