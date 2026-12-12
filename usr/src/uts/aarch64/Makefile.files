@@ -219,6 +219,8 @@ ACPICA_OBJS +=			\
 	acpica.o ahids.o \
 	osl.o osl_pci.o osl_ffh.o ffh.o
 
+FBT_OBJS += fbt.o
+
 #
 #	special files
 #
