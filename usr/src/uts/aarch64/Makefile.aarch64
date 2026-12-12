@@ -405,7 +405,7 @@ DRV_KMODS	+= viorand
 #	DTrace and DTrace Providers
 #
 DRV_KMODS	+= dtrace
-#DRV_KMODS	+= fbt
+DRV_KMODS	+= fbt
 #DRV_KMODS	+= lockstat
 #DRV_KMODS	+= profile
 #DRV_KMODS	+= sdt
