@@ -29,6 +29,7 @@
 #include <sys/asm_linkage.h>
 #include <sys/errno.h>
 #include <sys/privregs.h>
+#include <sys/trap.h>
 
 #include "assym.h"
 
@@ -216,13 +217,7 @@ SET_SIZE(from_lower_el_aarch32_error)
 	SET_SIZE(exception_vector)
 
 	ENTRY(from_current_el_sync_handler)
-	mrs	x1, esr_el1
-	lsr	w0, w1, #ESR_EC_SHIFT	// w0 <- EC, no need to mask.
-	mrs	x2, far_el1
-	mov	x3, sp
-	mov	x29, sp
-	bl	trap
-	ALTENTRY(dtrace_invop_callsite)
+	DTRACE_PRE_DISPATCH(1)
 	cbz	x0, 1f
 	b	_sys_rtt
 1:
@@ -251,11 +246,49 @@ SET_SIZE(from_lower_el_aarch32_error)
 	b.eq	syscall_handler
 
 	mrs	x2, far_el1
-	mov	x3, sp
+	mrs	x3, tpidr_el1
+	str	x0, [sp, #REGOFF_TRAPNO]
+	stp	x1, x2, [sp, #REGOFF_ESR]
+	str	x3, [sp, #REGOFF_TP]
 
-	bl	trap
+	DTRACE_PRE_DISPATCH(0)
 	b	user_rtt
 	SET_SIZE(from_lower_el_aarch64_sync_handler)
+
+	/*
+	 * dtrace pre-dispatch panic sites.
+	 */
+.Ldtrace_badflags:
+	/* A user-mode trap arrived with CPU_DTRACE_NOFAULT set. */
+	ldr	x1, [sp, #REGOFF_TRAPNO]	/* EC */
+	ldr	x2, [sp, #REGOFF_ESR]		/* ESR */
+	ldr	x3, [sp, #REGOFF_FAR]		/* FAR */
+	ldr	x4, [sp, #REGOFF_SPSR]		/* SPSR */
+	ldr	x0, .Ldtrace_badflags_ptr
+	bl	panic
+	brk	#0
+
+.Ldtrace_badtrap:
+	/* An unhandled EC arrived with CPU_DTRACE_NOFAULT set. */
+	ldr	x1, [sp, #REGOFF_TRAPNO]	/* EC */
+	ldr	x2, [sp, #REGOFF_ESR]		/* ESR */
+	ldr	x3, [sp, #REGOFF_FAR]		/* FAR */
+	ldr	x0, .Ldtrace_badtrap_ptr
+	bl	panic
+	brk	#0
+
+	/*
+	 * Literal pool for the dtrace panic format strings.
+	 */
+	.balign	8
+.Ldtrace_badflags_ptr:
+	.xword	.Ldtrace_badflags_fmt
+.Ldtrace_badtrap_ptr:
+	.xword	.Ldtrace_badtrap_fmt
+.Ldtrace_badflags_fmt:
+	.asciz	"bad DTrace flags: EC 0x%x ESR 0x%lx FAR 0x%lx SPSR 0x%lx"
+.Ldtrace_badtrap_fmt:
+	.asciz	"bad DTrace trap: EC 0x%x ESR 0x%lx FAR 0x%lx"
 
 	/*
 	 * Supervisor call Handler From AArch64 EL0 (system calls)
