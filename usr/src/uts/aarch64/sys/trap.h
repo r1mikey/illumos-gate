@@ -23,9 +23,12 @@
 /*	  All Rights Reserved	*/
 
 /*
- * Copyright 2017 Hayashi Naoyuki
  * Copyright 2010 Sun Microsystems, Inc.  All rights reserved.
  * Use is subject to license terms.
+ */
+/*
+ * Copyright 2017 Hayashi Naoyuki
+ * Copyright 2026 Michael van der Westhuizen
  */
 
 #ifndef _SYS_TRAP_H
@@ -562,6 +565,7 @@ extern "C" {
 #define	ISS_IABORT_FAR_VALID		0
 #define	ISS_IABORT_FAR_NOT_VALID	1
 
+#ifndef _ASM
 typedef enum {
 	ISS_IABORT_IFSC_ADDRSIZE_L0	= 0x0,	/* Address size, level 0 */
 	ISS_IABORT_IFSC_ADDRSIZE_L1	= 0x1,	/* Address size, level 1 */
@@ -622,6 +626,7 @@ typedef enum {
 	ISS_IABORT_IFSC_ATOMIC_HW_UNSUP	= 0x31,	/* Unsupported atomic */
 						/*	hardware update */
 } iss_ifsc_t;
+#endif	/* !_ASM */
 /*
  * ISS encoding for an SME exception pp. 633
  */
@@ -811,6 +816,7 @@ typedef enum {
 #define	ISS_DABORT_WNR_READ	0
 #define	ISS_DABORT_WNR_WRITE	1
 
+#ifndef _ASM
 typedef enum {
 	ISS_DABORT_DFSC_ADDRSIZE_L0	= 0x0,	/* Address size, level 0 */
 	ISS_DABORT_DFSC_ADDRSIZE_L1	= 0x1,	/* Address size, level 1 */
@@ -878,6 +884,7 @@ typedef enum {
 						/*	exclusive or atomic */
 						/*	access) */
 } iss_dfsc_t;
+#endif	/* !_ASM */
 
 /*
  * ISS encoding for a trapped IEEE FP exception pp. 646
