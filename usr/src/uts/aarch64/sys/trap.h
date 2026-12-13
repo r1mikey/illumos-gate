@@ -1090,7 +1090,7 @@ typedef enum {
  */
 /* [15:0] comment field from insn */
 #define	ISS_BREAKPOINT_COMMENT_SHIFT	0
-#define	ISS_BREAKPOINT_COMMENT_MASK	0xff
+#define	ISS_BREAKPOINT_COMMENT_MASK	0xffff
 #define	ISS_BREAKPOINT_COMMENT(iss)	\
 	((iss & ISS_BREAKPOINT_COMMENT_MASK) >> ISS_BREAKPOINT_COMMENT_SHIFT)
 
