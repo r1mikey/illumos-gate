@@ -10,8 +10,10 @@
  */
 
 /* Copyright 2023 Richard Lowe */
+/* Copyright 2026 Michael van der Westhuizen */
 
 #include <sys/cpuvar.h>
+#include <sys/kdi_impl.h>
 #include <sys/kdi_regs.h>
 #include <sys/processor.h>
 #include <sys/stdbool.h>
@@ -87,9 +89,11 @@ kdi_trap_pass(kdi_cpusave_t *cpusave)
 
 	if (trapno == T_SOFTWARE_STEP_EL)
 		return (0);
-	else if (trapno == T_SOFTWARE_BREAKPOINT)
+	else if (trapno == T_SOFTWARE_BREAKPOINT) {
+		if (kdi_dtrace_get_state() == KDI_DTSTATE_DTRACE_ACTIVE)
+			return (1);
 		return (0);
-	else if ((trapno == T_NV2_WATCHPOINT) || (trapno == T_WATCHPOINT))
+	} else if ((trapno == T_NV2_WATCHPOINT) || (trapno == T_WATCHPOINT))
 		return (0);
 
 	return (1);
