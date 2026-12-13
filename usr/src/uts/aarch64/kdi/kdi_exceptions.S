@@ -19,6 +19,7 @@
 
 #include <sys/asm_linkage.h>
 #include <sys/privregs.h>
+#include <sys/trap.h>
 
 	#include "assym.h"
 

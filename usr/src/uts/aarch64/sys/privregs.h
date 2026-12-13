@@ -20,9 +20,12 @@
  */
 
 /*
- * Copyright 2017 Hayashi Naoyuki
  * Copyright 2004 Sun Microsystems, Inc.  All rights reserved.
  * Use is subject to license terms.
+ */
+/*
+ * Copyright 2017 Hayashi Naoyuki
+ * Copyright 2026 Michael van der Westhuizen
  */
 
 #ifndef _SYS_PRIVREGS_H
@@ -223,6 +226,153 @@ struct regs {
 	ldp	x26, x27, [sp, #REGOFF_X26];	\
 	ldp	x28, x29, [sp, #REGOFF_X28];	\
 	add	sp, sp, #REG_FRAME
+
+/*
+ * DTrace trap pre-dispatch, shared by the EL1 and EL0 sync handlers.
+ *
+ * Resolves a DTrace trap before C trap() exists, in a context where
+ * no C trap state exists, with the trap frame already built by the
+ * vector stub. Called with sp pointing at the saved struct regs.
+ * el1 is 1 in the EL1 sync handler, 0 in the EL0 sync handler.
+ *
+ * Two paths, BRK first: a kernel BRK #0x11 goes to dtrace_invop
+ * with no NOFAULT check; other faults check CPU_DTRACE_NOFAULT,
+ * then fall through to C trap(). A user BRK is never a probe:
+ * SPSR says EL0, so it falls through to C trap() for SIGTRAP.
+ *
+ * Uses only x9-x18 as temporaries; their live values are already
+ * saved in the frame. Does not touch x19-x30 except to set x29
+ * to sp before the dtrace_invop and trap calls, does not touch
+ * DAIF or MDSCR, and does not assume x29. The handled paths
+ * always use __RESTORE_REGS_EL1, because they are only taken
+ * for a kernel trap. Requires <sys/trap.h> for the T_* and ISS_*
+ * names, and assym.h for the REGOFF_*, CPU_*, and DTRACE_*
+ * defines. The invop call is EL1 only, so the
+ * dtrace_invop_callsite label is emitted once.
+ */
+#define	DTRACE_PRE_DISPATCH(el1)					\
+	/* EC from live ESR, works in both handlers */		\
+	mrs	x9, esr_el1;					\
+	lsr	w10, w9, #ESR_EC_SHIFT;				\
+	and	w11, w9, #ESR_ISS_MASK;				\
+								\
+	cmp	w10, #T_SOFTWARE_BREAKPOINT;			\
+	b.eq	1f;						\
+								\
+	/* Fault path: NOFAULT check first, then EC */		\
+	/* cpu_core flags, cpu_id via TP (mirrors CPUP) */	\
+	mrs	x12, tpidr_el1;					\
+	ldr	x12, [x12, #T_CPU];				\
+	ldr	w13, [x12, #CPU_ID];				\
+	ldr	x14, = cpu_core;					\
+	mov	x15, #CPU_CORE_SIZE;				\
+	mul	x13, x13, x15;					\
+	add	x14, x14, x13;					\
+	ldrh	w15, [x14, #CPUC_DTRACE_FLAGS];		\
+	tst	w15, #CPU_DTRACE_NOFAULT;			\
+	b.eq	9f;						\
+								\
+	/* NOFAULT set: must be a kernel trap */		\
+	ldr	x16, [sp, #REGOFF_SPSR];			\
+	and	x16, x16, #PSR_M_MASK;				\
+	cbz	x16, .Ldtrace_badflags;				\
+								\
+	cmp	w10, #T_NV2_DATA_ABORT;				\
+	b.eq	2f;						\
+	cmp	w10, #T_INSTRUCTION_ABORT_EL;			\
+	b.eq	2f;						\
+	cmp	w10, #T_ILLEGAL_STATE;				\
+	b.eq	3f;						\
+	cmp	w10, #T_SYSTEM_REGISTER;			\
+	b.eq	3f;						\
+	/* No DIVZERO case: DDI0487 C3.7.10.2, a division */	\
+	/* by zero writes zero without any indication */	\
+	/* anything else under NOFAULT: panic with EC/ESR/FAR */ \
+	/* single-step, watchpoint, hardware breakpoint: */	\
+	/* these are not faults a probe can or should induce */	\
+	b	.Ldtrace_badtrap;				\
+								\
+2:	/* data / instruction abort -> BADADDR */		\
+	/* FNV is ISS bit 10 for both; if set, FAR is */	\
+	/* not valid and illval is -1 */			\
+	tst	w11, #(1 << 10);				\
+	b.ne	10f;						\
+	ldr	x16, [sp, #REGOFF_FAR];			\
+	b	11f;						\
+10:	mov	x16, #-1;					\
+11:	/* set CPU_DTRACE_BADADDR in cpu_core flags */		\
+	ldrh	w17, [x14, #CPUC_DTRACE_FLAGS];		\
+	orr	w17, w17, #CPU_DTRACE_BADADDR;			\
+	strh	w17, [x14, #CPUC_DTRACE_FLAGS];		\
+	str	x16, [x14, #CPUC_DTRACE_ILLVAL];		\
+	/* r_pc <- r_pc + 4 (all AArch64 insns are 4 bytes) */	\
+	ldr	x16, [sp, #REGOFF_PC];				\
+	add	x16, x16, #4;					\
+	str	x16, [sp, #REGOFF_PC];				\
+	b	8f;						\
+								\
+3:	/* illegal state / system register -> ILLOP */		\
+	ldrh	w17, [x14, #CPUC_DTRACE_FLAGS];		\
+	orr	w17, w17, #CPU_DTRACE_ILLOP;			\
+	strh	w17, [x14, #CPUC_DTRACE_FLAGS];		\
+	ldr	x16, [sp, #REGOFF_PC];				\
+	add	x16, x16, #4;					\
+	str	x16, [sp, #REGOFF_PC];				\
+	b	8f;						\
+								\
+1:	/* BRK path, no NOFAULT check */			\
+	/* kernel only: SPSR EL0 -> fall through to C trap() */ \
+	ldr	x16, [sp, #REGOFF_SPSR];			\
+	and	x16, x16, #PSR_M_MASK;				\
+	cbz	x16, 9f;					\
+	/* ISS is the BRK immediate; only 0x11 is a probe */	\
+	/* comment field is ISS[15:0], mask 0xffff */		\
+	and	w12, w11, #ISS_BREAKPOINT_COMMENT_MASK;		\
+	cmp	w12, #0x11;					\
+	b.ne	9f;						\
+	/* The invop call is EL1 only: a user BRK is never */	\
+	/* a probe, and the SPSR check above already sent */	\
+	/* it to C trap(). Emitting the callsite once keeps */	\
+	/* the shared macro from defining it twice. */		\
+	.if el1;						\
+	/* DTrace BRK: saved r_pc, saved r_x0, frame pointer */ \
+	ldr	x0, [sp, #REGOFF_PC];				\
+	mov	x1, sp;						\
+	ldr	x2, [sp, #REGOFF_X0];				\
+	mov	x29, sp;					\
+	bl	dtrace_invop;					\
+ALTENTRY(dtrace_invop_callsite)					\
+	cmp	w0, #DTRACE_INVOP_RET;				\
+	b.eq	4f;						\
+	cmp	w0, #DTRACE_INVOP_NOP;				\
+	b.eq	5f;						\
+	/* 0 or any other code: fall through to C trap() */	\
+	b	9f;						\
+	.endif;							\
+								\
+4:	/* RET: r_pc <- saved r_x30 */				\
+	ldr	x16, [sp, #REGOFF_X30];			\
+	str	x16, [sp, #REGOFF_PC];				\
+	b	8f;						\
+								\
+5:	/* NOP: r_pc <- r_pc + 4 */				\
+	ldr	x16, [sp, #REGOFF_PC];				\
+	add	x16, x16, #4;					\
+	str	x16, [sp, #REGOFF_PC];				\
+	b	8f;						\
+								\
+8:	/* handled: restore regs and eret, bypass _sys_rtt */	\
+	__RESTORE_REGS_EL1;					\
+	eret;							\
+								\
+9:	/* fall through to C trap(): re-setup args */		\
+	/* from the saved frame, not live registers */		\
+	ldr	w0, [sp, #REGOFF_TRAPNO];			\
+	ldr	x1, [sp, #REGOFF_ESR];				\
+	ldr	x2, [sp, #REGOFF_FAR];				\
+	mov	x3, sp;						\
+	mov	x29, sp;					\
+	bl	trap
 
 #endif	/* _MACHDEP */
 
