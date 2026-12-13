@@ -123,6 +123,8 @@ SET_SIZE(from_current_el_sync)
 	.balign	VECTOR_ENTRY_SIZE
 ALTENTRY(from_current_el_irq)
 	clrex
+	__SAVE_REGS_EL1
+	__SAVE_FRAME
 	b	from_current_el_irq_handler
 	CHECK_VECTOR_ENTRY(from_current_el_irq)
 	SET_SIZE(from_current_el_irq)
@@ -229,8 +231,6 @@ SET_SIZE(from_lower_el_aarch32_error)
 	SET_SIZE(from_current_el_sync_handler)
 
 	ENTRY(from_current_el_irq_handler)
-	__SAVE_REGS_EL1
-	__SAVE_FRAME
 	mov	x0, sp
 	bl	do_interrupt
 	b	_sys_rtt
