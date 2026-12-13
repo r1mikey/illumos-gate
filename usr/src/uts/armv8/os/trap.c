@@ -23,7 +23,7 @@
  * Copyright (c) 2004, 2010, Oracle and/or its affiliates. All rights reserved.
  * Copyright (c) 2012, Joyent, Inc.  All rights reserverd.
  * Copyright 2017 Hayashi Naoyuki
- * Copyright 2024 Michael van der Westhuizen
+ * Copyright 2026 Michael van der Westhuizen
  */
 
 #include <sys/cpuvar.h>
@@ -66,7 +66,6 @@
 #include <sys/spl.h>
 
 extern void print_msg_hwerr(ctid_t ct_id, proc_t *p);
-extern int dtrace_invop(uintptr_t addr, uintptr_t *stack, uintptr_t eax);
 extern faultcode_t pagefault(caddr_t, enum fault_type, enum seg_rw, int);
 
 static void dumpregs(const struct regs *);
@@ -477,43 +476,7 @@ trap(uint16_t ec, uint64_t esr, caddr_t addr, struct regs *rp)
 
 	ASSERT((ec == T_AST) || (ec == ESR_EC(esr)));
 
-	/*
-	 * XXXARM: Why are these DTrace bits handled here?
-	 */
 	ASSERT(interrupts_disabled());
-
-	if (DTRACE_CPUFLAG_ISSET(CPU_DTRACE_NOFAULT)) {
-		ASSERT(!USERMODE(rp->r_spsr));
-		switch (ec) {
-		case T_DATA_ABORT:
-		case T_NV2_DATA_ABORT:
-			DTRACE_CPUFLAG_SET(CPU_DTRACE_BADADDR);
-			cpu_core[CPU->cpu_id].cpuc_dtrace_illval =
-			    (uintptr_t)addr;
-			break;
-		default:
-			DTRACE_CPUFLAG_SET(CPU_DTRACE_ILLOP);
-			break;
-		}
-		rp->r_pc += 4;
-		return (0);
-	}
-
-	if (!USERMODE(rp->r_spsr)) {
-		if ((ec == T_SOFTWARE_BREAKPOINT) &&
-		    (ISS_BREAKPOINT_COMMENT(iss) == 0x11)) {
-			int r = dtrace_invop(rp->r_pc,
-			    (uintptr_t *)rp, rp->r_x0);
-			if (r == DTRACE_INVOP_RET) {
-				rp->r_pc = rp->r_x30;
-				return (0);
-			}
-			if (r == DTRACE_INVOP_NOP) {
-				rp->r_pc += 4;
-				return (0);
-			}
-		}
-	}
 
 	(void) enable_interrupts();
 

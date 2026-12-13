@@ -209,7 +209,6 @@ define	MIDR_PART_ARM_CORTEX_A72	MIDR_PART_ARM_CORTEX_A72
 define	TIMESPEC_SIZE	sizeof(timespec_t)
 define	TV_SEC		offsetof(timespec_t, tv_sec)
 define	TV_NSEC		offsetof(timespec_t, tv_nsec)
-define	T_LASTFAST	T_LASTFAST
 define	LPL_LGRPID	offsetof(struct lgrp_ld, lpl_lgrpid)
 define	CPU_ID		offsetof(struct cpu, cpu_id)
 
@@ -320,10 +319,6 @@ define	REGOFF_TRAPNO	offsetof(struct regs, r_trapno)
 define	REGOFF_FAR	offsetof(struct regs, r_far)
 define	REGOFF_ESR	offsetof(struct regs, r_esr)
 
-define	ESR_EC_SHIFT	ESR_EC_SHIFT
-define	ESR_ISS_MASK	ESR_ISS_MASK
-define	T_SVC		T_SVC
-define	T_AST		T_AST
 
 define	KDISVC_SIZE	sizeof(kdi_svc_t)
 define	KS_CALL		offsetof(kdi_svc_t, ks_call)
