@@ -44,6 +44,10 @@ define	CPU_PRI			offsetof(cpu_t, cpu_pri)
 define	CPU_INTR_STACK		offsetof(cpu_t, cpu_intr_stack)
 define	CPU_SOFTINFO		offsetof(cpu_t, cpu_softinfo.st_pending)
 
+define	CPU_CORE_SIZE		sizeof(cpu_core_t)
+define	CPUC_DTRACE_FLAGS	offsetof(cpu_core_t, cpuc_dtrace_flags)
+define	CPUC_DTRACE_ILLVAL	offsetof(cpu_core_t, cpuc_dtrace_illval)
+
 define	CPU_IDLE_CB_FLAG_INTR	CPU_IDLE_CB_FLAG_INTR
 
 define	OT_PROT			offsetof(struct on_trap_data, ot_prot)
@@ -258,6 +262,9 @@ define MPIDR_AFF_MASK	MPIDR_AFF_MASK
 
 define DTRACE_INVOP_NOP	DTRACE_INVOP_NOP
 define DTRACE_INVOP_RET	DTRACE_INVOP_RET
+define CPU_DTRACE_NOFAULT	CPU_DTRACE_NOFAULT
+define CPU_DTRACE_BADADDR	CPU_DTRACE_BADADDR
+define CPU_DTRACE_ILLOP	CPU_DTRACE_ILLOP
 
 define	DAIF_SETCLEAR_FIQ	DAIF_SETCLEAR_FIQ
 define	DAIF_SETCLEAR_IRQ	DAIF_SETCLEAR_IRQ
