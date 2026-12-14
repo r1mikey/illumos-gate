@@ -39,6 +39,32 @@ extern "C" {
 #endif
 
 /*
+ * The gap size at trap time to allow FBT a save area for sub and stp-based
+ * prologues.
+ *
+ * FreeBSD uses 128 (via a different technique).  Analysis of the proto area
+ * yields the following coverage table based on compiled module analysis:
+ *
+ * +------+---------+----------+---------+
+ * |  gap | covered | coverage | skipped |
+ * +------+---------+----------+---------+
+ * |   64 |   35560 |   58.1%  |   25622 |
+ * |  128 |   52559 |   85.9%  |    8623 |
+ * |  192 |   57619 |   94.2%  |    3563 |
+ * |  256 |   59188 |   96.7%  |    1994 |
+ * |  320 |   59887 |   97.9%  |    1295 |
+ * |  384 |   60381 |   98.7%  |     801 |
+ * |  448 |   60724 |   99.3%  |     458 |
+ * |  512 |   60892 |   99.5%  |     290 |
+ * | 1024 |   60998 |   99.7%  |     184 |
+ * +------+---------+----------+---------+
+ *
+ * Adjusting this number upwards yields more traceable functions at the cost
+ * of stack space for trap frame storage padding.
+ */
+#define	FBT_GAP	128
+
+/*
  * This file describes the cpu's privileged register set, and
  * how the machine state is saved on the stack when a trap occurs.
  */
@@ -146,7 +172,7 @@ struct regs {
 	stp	fp, x17, [sp, #REGOFF_SAVFP];
 
 #define	__SAVE_REGS_EL1				\
-	sub	sp, sp, #REG_FRAME;		\
+	sub	sp, sp, #(REG_FRAME + FBT_GAP);	\
 	stp	x0, x1, [sp, #REGOFF_X0];	\
 	stp	x2, x3, [sp, #REGOFF_X2];	\
 	stp	x4, x5, [sp, #REGOFF_X4];	\
@@ -162,7 +188,7 @@ struct regs {
 	stp	x24, x25, [sp, #REGOFF_X24];	\
 	stp	x26, x27, [sp, #REGOFF_X26];	\
 	stp	x28, x29, [sp, #REGOFF_X28];	\
-	add	x16, sp, #REG_FRAME;		\
+	add	x16, sp, #(REG_FRAME + FBT_GAP);\
 	stp	x30, x16, [sp, #REGOFF_X30];	\
 	mrs	x17, elr_el1;			\
 	mrs	x18, spsr_el1;			\
