@@ -218,14 +218,16 @@ struct regs {
 	ldp	x10, x11, [sp, #REGOFF_X10];	\
 	ldp	x12, x13, [sp, #REGOFF_X12];	\
 	ldp	x14, x15, [sp, #REGOFF_X14];	\
-	ldp	x16, x17, [sp, #REGOFF_X16];	\
 	ldp	x18, x19, [sp, #REGOFF_X18];	\
 	ldp	x20, x21, [sp, #REGOFF_X20];	\
 	ldp	x22, x23, [sp, #REGOFF_X22];	\
 	ldp	x24, x25, [sp, #REGOFF_X24];	\
 	ldp	x26, x27, [sp, #REGOFF_X26];	\
 	ldp	x28, x29, [sp, #REGOFF_X28];	\
-	add	sp, sp, #REG_FRAME
+	mov	x16, sp;			\
+	ldr	x17, [sp, #REGOFF_SP];		\
+	mov	sp, x17;			\
+	ldp	x16, x17, [x16, #REGOFF_X16]
 
 /*
  * dtrace trap pre-dispatch - shared by EL0 and EL1 sync handlers.
