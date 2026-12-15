@@ -258,8 +258,8 @@ gethrestime(timespec_t *tp)
 hrtime_t
 dtrace_gethrtime(void)
 {
-	uint64_t ct = arch_timer_count();
-	uint64_t timer_freq = arch_timer_freq();
+	uint64_t ct = dtrace_arch_timer_count();
+	uint64_t timer_freq = dtrace_arch_timer_freq();
 
 	uint64_t x = ct / timer_freq;
 	uint64_t y = ct % timer_freq;
