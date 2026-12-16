@@ -29,6 +29,10 @@
  * Copyright 2024 Oxide Computer Company
  */
 
+/*
+ * Copyright 2026 Michael van der Westhuizen
+ */
+
 #ifndef _SYS_SDT_IMPL_H
 #define	_SYS_SDT_IMPL_H
 
@@ -75,6 +79,10 @@ typedef struct sdt_probe {
 	int		sdp_loadcnt;		/* load count for module */
 	int		sdp_primary;		/* non-zero if primary mod */
 	sdt_instr_t	*sdp_patchpoint;	/* patch point */
+#if defined(__aarch64__)
+	sdt_instr_t	*sdp_alias;		/* alias of patch point */
+	pfn_t		sdp_pfn;		/* pfn of patch point */
+#endif
 	sdt_instr_t	sdp_patchval;		/* instruction to patch */
 	sdt_instr_t	sdp_savedval;		/* saved instruction value */
 	boolean_t	sdp_is_tailcall;	/* invoked as a tail call */
