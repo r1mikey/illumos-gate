@@ -221,6 +221,8 @@ ACPICA_OBJS +=			\
 
 FBT_OBJS += fbt.o
 
+SDT_OBJS += sdt.o
+
 #
 #	special files
 #
