@@ -406,7 +406,7 @@ DRV_KMODS	+= viorand
 #
 DRV_KMODS	+= dtrace
 DRV_KMODS	+= fbt
-#DRV_KMODS	+= lockstat
+DRV_KMODS	+= lockstat
 DRV_KMODS	+= profile
 DRV_KMODS	+= sdt
 DRV_KMODS	+= systrace
