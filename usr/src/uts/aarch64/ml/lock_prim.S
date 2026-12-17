@@ -319,7 +319,7 @@ mutex_owner_running(mutex_impl_t *lp)
 	mov	x0, #1
 .mutex_tryenter_lockstat_patch_point:
 	ret
-	BR_LOCKSTAT_WRAPPER(x1, LS_MUTEX_ENTER_ACQUIRE)
+	BR_LOCKSTAT_WRAPPER(x1, LS_MUTEX_TRYENTER_ACQUIRE)
 .mutex_tryenter_fail:
 	clrex
 	b	mutex_vector_tryenter
@@ -568,7 +568,7 @@ rw_exit(krwlock_t *lp)
 	HOT_PATCH_MATCH(.lock_set_spl_lockstat_patch_point, LS_LOCK_SET_SPL_ACQUIRE, w19)
 	HOT_PATCH_MATCH(.lock_clear_splx_lockstat_patch_point, LS_LOCK_CLEAR_SPLX_RELEASE, w19)
 	HOT_PATCH_MATCH(.mutex_enter_lockstat_patch_point, LS_MUTEX_ENTER_ACQUIRE, w19)
-	HOT_PATCH_MATCH(.mutex_tryenter_lockstat_patch_point, LS_MUTEX_ENTER_ACQUIRE, w19)
+	HOT_PATCH_MATCH(.mutex_tryenter_lockstat_patch_point, LS_MUTEX_TRYENTER_ACQUIRE, w19)
 	HOT_PATCH_MATCH(.mutex_exit_lockstat_patch_point, LS_MUTEX_EXIT_RELEASE, w19)
 	HOT_PATCH_MATCH(.rw_read_enter_lockstat_patch_point, LS_RW_ENTER_ACQUIRE, w19)
 	HOT_PATCH_MATCH(.rw_write_enter_lockstat_patch_point, LS_RW_ENTER_ACQUIRE, w19)
