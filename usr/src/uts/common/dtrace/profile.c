@@ -22,6 +22,9 @@
  * Copyright 2009 Sun Microsystems, Inc.  All rights reserved.
  * Use is subject to license terms.
  */
+/*
+ * Copyright 2026 Michael van der Westhuizen
+ */
 
 /*
  * Copyright (c) 2011, Joyent, Inc. All rights reserved.
@@ -83,6 +86,25 @@ static dtrace_provider_id_t profile_id;
 #define	PROF_ARTIFICIAL_FRAMES	3
 #endif
 #endif
+#if defined(__aarch64__)
+/*
+ * On aarch64, the stack at the profile tick is:
+ *
+ *	profile_fire
+ *	cyclic_expire
+ *	cyclic_fire
+ *	cbe_fire
+ *	av_dispatch_autovect
+ *	dispatch_hilevel
+ *	switch_sp_and_call
+ *	do_interrupt
+ *	from_current_el_irq_handler
+ *
+ * giving nine artificial frames: six on the interrupt stack, plus
+ * three more on the thread stack below the interrupt-stack switch.
+ */
+#define	PROF_ARTIFICIAL_FRAMES	9
+#endif
 #endif
 
 #define	PROF_NAMELEN		15
@@ -143,8 +165,13 @@ profile_fire(void *arg)
 	late = dtrace_gethrtime() - pcpu->profc_expected;
 	pcpu->profc_expected += pcpu->profc_interval;
 
+#if defined(__aarch64__)
+	dtrace_probe(prof->prof_id, CPU->cpu_profile_pc,
+	    CPU->cpu_profile_upc, late, 0, 0, 0);
+#else
 	dtrace_probe(prof->prof_id, CPU->cpu_profile_pc,
 	    CPU->cpu_profile_upc, late, 0, 0);
+#endif
 }
 
 static void
@@ -152,8 +179,13 @@ profile_tick(void *arg)
 {
 	profile_probe_t *prof = arg;
 
+#if defined(__aarch64__)
+	dtrace_probe(prof->prof_id, CPU->cpu_profile_pc,
+	    CPU->cpu_profile_upc, 0, 0, 0, 0);
+#else
 	dtrace_probe(prof->prof_id, CPU->cpu_profile_pc,
 	    CPU->cpu_profile_upc, 0, 0, 0);
+#endif
 }
 
 static void
