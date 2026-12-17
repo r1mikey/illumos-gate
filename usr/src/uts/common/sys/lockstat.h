@@ -22,6 +22,9 @@
  * Copyright 2008 Sun Microsystems, Inc.  All rights reserved.
  * Use is subject to license terms.
  */
+/*
+ * Copyright 2026 Michael van der Westhuizen
+ */
 
 #ifndef _SYS_LOCKSTAT_H
 #define	_SYS_LOCKSTAT_H
@@ -116,8 +119,13 @@ extern "C" {
  * Platform-independent kernel support for the lockstat driver.
  */
 extern dtrace_id_t lockstat_probemap[LS_NPROBES];
+#if defined(__aarch64__)
+extern void (*lockstat_probe)(dtrace_id_t, uintptr_t, uintptr_t,
+    uintptr_t, uintptr_t, uintptr_t, uintptr_t);
+#else
 extern void (*lockstat_probe)(dtrace_id_t, uintptr_t, uintptr_t,
     uintptr_t, uintptr_t, uintptr_t);
+#endif
 
 extern int lockstat_active_threads(void);
 extern int lockstat_depth(void);
@@ -134,6 +142,18 @@ extern void lockstat_hotpatch_probe(int);
 #define	CLAMP32(x)	(x)
 #endif
 
+#if defined(__aarch64__)
+#define	LOCKSTAT_RECORD4(probe, lp, arg0, arg1, arg2, arg3)		\
+	if (lockstat_probemap[(probe)]) {				\
+		dtrace_id_t id;						\
+		curthread->t_lockstat++;				\
+		membar_enter();						\
+		if ((id = lockstat_probemap[(probe)]) != 0)		\
+			(*lockstat_probe)(id, (uintptr_t)(lp), (arg0),	\
+			    (arg1), (arg2), (arg3), 0);			\
+		curthread->t_lockstat--;				\
+	}
+#else
 #define	LOCKSTAT_RECORD4(probe, lp, arg0, arg1, arg2, arg3)		\
 	if (lockstat_probemap[(probe)]) {				\
 		dtrace_id_t id;						\
@@ -144,6 +164,7 @@ extern void lockstat_hotpatch_probe(int);
 			    (arg1), (arg2), (arg3));			\
 		curthread->t_lockstat--;				\
 	}
+#endif
 
 #define	LOCKSTAT_RECORD(probe, lp, arg)	\
 	LOCKSTAT_RECORD4(probe, lp, arg, 0, 0, 0)
@@ -163,6 +184,24 @@ extern void lockstat_hotpatch_probe(int);
  * probe is enabled at start and end, else return 0. t_start must
  * be the value returned by LOCKSTAT_START_TIME.
  */
+#if defined(__aarch64__)
+#define	LOCKSTAT_RECORD_TIME(probe, lp, t_start)		\
+	if (lockstat_probemap[(probe)]) {				\
+		dtrace_id_t id;						\
+		hrtime_t t_spin = (t_start);				\
+		curthread->t_lockstat++;				\
+		membar_enter();						\
+		if ((id = lockstat_probemap[(probe)]) != 0) {		\
+			if (t_spin) {					\
+				t_spin = gethrtime_waitfree() - t_spin;	\
+				t_spin = CLAMP32(t_spin);		\
+			}						\
+			(*lockstat_probe)(id, (uintptr_t)(lp), t_spin,	\
+			0, 0, 0, 0);					\
+		}							\
+		curthread->t_lockstat--;				\
+	}
+#else
 #define	LOCKSTAT_RECORD_TIME(probe, lp, t_start)		\
 	if (lockstat_probemap[(probe)]) {				\
 		dtrace_id_t id;						\
@@ -179,6 +218,7 @@ extern void lockstat_hotpatch_probe(int);
 		}							\
 		curthread->t_lockstat--;				\
 	}
+#endif
 
 
 #endif /* _KERNEL */

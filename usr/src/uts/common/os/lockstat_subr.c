@@ -23,6 +23,9 @@
  * Copyright 1997-2003 Sun Microsystems, Inc.  All rights reserved.
  * Use is subject to license terms.
  */
+/*
+ * Copyright 2026 Michael van der Westhuizen
+ */
 
 #include <sys/types.h>
 #include <sys/inttypes.h>
@@ -38,8 +41,13 @@
  */
 
 dtrace_id_t lockstat_probemap[LS_NPROBES];
+#if defined(__aarch64__)
+void (*lockstat_probe)(dtrace_id_t, uintptr_t, uintptr_t,
+    uintptr_t, uintptr_t, uintptr_t, uintptr_t);
+#else
 void (*lockstat_probe)(dtrace_id_t, uintptr_t, uintptr_t,
     uintptr_t, uintptr_t, uintptr_t);
+#endif
 
 int
 lockstat_active_threads(void)
