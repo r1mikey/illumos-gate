@@ -20,6 +20,7 @@
  */
 /*
  * Copyright 2017 Hayashi Naoyuki
+ * Copyright 2026 Michael van der Westhuizen
  */
 
 #include <sys/cmn_err.h>
@@ -69,6 +70,19 @@ hat_kpm_mapin_pfn(pfn_t pfn)
 
 void
 hat_kpm_mapout_pfn(pfn_t pfn)
+{}
+
+/*
+ * Trace-safe equivalents for dtrace text patching.  These must stay probe-safe.
+ */
+caddr_t
+dtrace_kpm_mapin_pfn(pfn_t pfn)
+{
+	return (kpm_vbase + ptob(pfn));
+}
+
+void
+dtrace_kpm_mapout_pfn(pfn_t pfn)
 {}
 
 caddr_t
