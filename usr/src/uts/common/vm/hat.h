@@ -36,6 +36,10 @@
  * contributors.
  */
 
+/*
+ * Copyright 2026 Michael van der Westhuizen
+ */
+
 #ifndef	_VM_HAT_H
 #define	_VM_HAT_H
 
@@ -240,6 +244,13 @@ caddr_t	hat_kpm_mapin(struct page *, struct kpme *);
 void	hat_kpm_mapout(struct page *, struct kpme *, caddr_t);
 caddr_t hat_kpm_mapin_pfn(pfn_t);
 void    hat_kpm_mapout_pfn(pfn_t);
+#if defined(__aarch64__)
+/*
+ * Trace-safe equivalents for dtrace text patching.
+ */
+caddr_t dtrace_kpm_mapin_pfn(pfn_t);
+void	dtrace_kpm_mapout_pfn(pfn_t);
+#endif
 caddr_t	hat_kpm_page2va(struct page *, int);
 struct page *hat_kpm_vaddr2page(caddr_t);
 int	hat_kpm_fault(struct hat *, caddr_t);
