@@ -23,6 +23,9 @@
  * Copyright 2010 Sun Microsystems, Inc.  All rights reserved.
  * Use is subject to license terms.
  */
+/*
+ * Copyright 2026 Michael van der Westhuizen
+ */
 
 #include <sys/errno.h>
 #include <sys/cpuvar.h>
@@ -146,9 +149,15 @@ dcpc_fire(uint64_t bitmap)
 	if (!dcpc_mult_ovf_cap) {
 		for (i = 0; i < cpc_ncounters; i++) {
 			if (dcpc_actv_reqs[i] != NULL) {
+#if defined(__aarch64__)
+				dtrace_probe(dcpc_actv_reqs[i]->dcpc_id,
+				    CPU->cpu_cpcprofile_pc,
+				    CPU->cpu_cpcprofile_upc, 0, 0, 0, 0);
+#else
 				dtrace_probe(dcpc_actv_reqs[i]->dcpc_id,
 				    CPU->cpu_cpcprofile_pc,
 				    CPU->cpu_cpcprofile_upc, 0, 0, 0);
+#endif
 				return;
 			}
 		}
@@ -164,9 +173,15 @@ dcpc_fire(uint64_t bitmap)
 	for (i = 0; i < cpc_ncounters; i++) {
 		if (dcpc_actv_reqs[i] != NULL &&
 		    (bitmap & (1ULL << dcpc_actv_reqs[i]->dcpc_picno))) {
+#if defined(__aarch64__)
+			dtrace_probe(dcpc_actv_reqs[i]->dcpc_id,
+			    CPU->cpu_cpcprofile_pc,
+			    CPU->cpu_cpcprofile_upc, 0, 0, 0, 0);
+#else
 			dtrace_probe(dcpc_actv_reqs[i]->dcpc_id,
 			    CPU->cpu_cpcprofile_pc,
 			    CPU->cpu_cpcprofile_upc, 0, 0, 0);
+#endif
 		}
 	}
 }
