@@ -19,9 +19,12 @@
  * CDDL HEADER END
  */
 /*
- * Copyright 2017 Hayashi Naoyuki
  * Copyright 2008 Sun Microsystems, Inc.  All rights reserved.
  * Use is subject to license terms.
+ */
+/*
+ * Copyright 2017 Hayashi Naoyuki
+ * Copyright 2026 Michael van der Westhuizen
  */
 
 #include <sys/asm_linkage.h>
@@ -490,6 +493,7 @@ rw_exit(krwlock_t *lp)
 
 	ldr	x5, =lockstat_probe
 	ldr	x5, [x5]
+	mov	x6, xzr		/* arg5 */
 	blr	x5
 	THREADP(x2)
 .lockstat_wrapper_skip:
@@ -517,6 +521,7 @@ rw_exit(krwlock_t *lp)
 
 	ldr	x5, =lockstat_probe
 	ldr	x5, [x5]
+	mov	x6, xzr		/* arg5 */
 	blr	x5
 	THREADP(x3)
 .lockstat_wrapper_arg0_skip:
