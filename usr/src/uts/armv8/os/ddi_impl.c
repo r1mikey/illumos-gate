@@ -1172,6 +1172,23 @@ i_ddi_interrupt_domain(dev_info_t *dip)
  * property.  The RID is bits [23:8] of the first cell (phys_hi):
  *   (bus << 8) | (dev << 3) | func
  *
+ * A conventional PCI bridge rewrites the requester ID of MSI
+ * transactions from devices behind it to its own BDF, so the RID
+ * such a device presents to the MSI controller is the bridge's,
+ * not its own.  With nested conventional bridges the topmost one
+ * wins, as each rewrites again.
+ *
+ * To accurately identify a conventional PCI bridge we use both
+ * the compatible property (contains 'pciclass,0604') and the
+ * device_type property ("pci" on conventional and PCIe-to-PCI
+ * bridges).
+ *
+ * A PCIe-to-PCI bridge aliases to devfn 0 on its secondary bus
+ * rather than to its own BDF, which we do not handle here yet.
+ *
+ * When we add hotplug we must also be careful to set the
+ * properties noted above on hotplugged conventional bridges.
+ *
  * This is intentionally open-coded to avoid a dependency on PCI modules
  * from the core DDI interrupt code.
  *
@@ -1180,12 +1197,56 @@ i_ddi_interrupt_domain(dev_info_t *dip)
 static int
 i_ddi_get_msi_rid(dev_info_t *dip, uint16_t *ridp)
 {
+	dev_info_t *p;
 	int *reg;
 	uint_t reglen;
 
+	/*
+	 * Walk to the topmost conventional PCI bridge above the device, if any.
+	 *
+	 * Its BDF is the requester ID the MSI controller will see.
+	 */
+	for (p = ddi_get_parent(dip); p != NULL; p = ddi_get_parent(p)) {
+		char **compat;
+		char *devtype;
+		uint_t ncompat;
+		boolean_t is_bridge = B_FALSE;
+
+		if (ddi_prop_lookup_string_array(DDI_DEV_T_ANY, p,
+		    DDI_PROP_DONTPASS, "compatible", &compat,
+		    &ncompat) != DDI_PROP_SUCCESS) {
+			continue;
+		}
+
+		for (uint_t i = 0; i < ncompat; i++) {
+			if (strcmp(compat[i], "pciclass,0604") == 0) {
+				is_bridge = B_TRUE;
+				break;
+			}
+		}
+
+		ddi_prop_free(compat);
+
+		if (!is_bridge) {
+			continue;
+		}
+
+		if (ddi_prop_lookup_string(DDI_DEV_T_ANY, p, DDI_PROP_DONTPASS,
+		    OBP_DEVICETYPE, &devtype) != DDI_PROP_SUCCESS) {
+			continue;
+		}
+
+		if (strcmp(devtype, "pci") == 0) {
+			dip = p;
+		}
+
+		ddi_prop_free(devtype);
+	}
+
 	if (ddi_prop_lookup_int_array(DDI_DEV_T_ANY, dip,
-	    DDI_PROP_DONTPASS, "reg", &reg, &reglen) != DDI_PROP_SUCCESS)
+	    DDI_PROP_DONTPASS, "reg", &reg, &reglen) != DDI_PROP_SUCCESS) {
 		return (-1);
+	}
 
 	if (reglen < 1) {
 		ddi_prop_free(reg);
