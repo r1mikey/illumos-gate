@@ -24,7 +24,7 @@
  */
 /*
  * Copyright 2017 Hayashi Naoyuki
- * Copyright 2026 Michael van der Westhuizen
+ * Copyright 2027 Michael van der Westhuizen
  */
 
 #include <sys/asm_linkage.h>
@@ -112,6 +112,7 @@ ulock_clear(lock_t *lp)
 	ENTRY(lock_try)
 	mov	w2, #LOCK_HELD_VALUE
 1:	ldaxrb	w3, [x0]
+	cbnz	w3, .lock_try_held
 	stxrb	w4, w2, [x0]
 	cbnz	w4, 1b
 	mov	x1, x0
@@ -122,23 +123,36 @@ ulock_clear(lock_t *lp)
 	BR_LOCKSTAT_WRAPPER(x1, LS_LOCK_TRY_ACQUIRE)
 .lock_try_lockstat_fail:
 	ret
+.lock_try_held:
+	clrex
+	mov	x1, x0
+	mov	w0, wzr
+	b	.lock_try_lockstat_patch_point
 	SET_SIZE(lock_try)
 
 	ENTRY(lock_spin_try)
 	mov	w2, #LOCK_HELD_VALUE
 1:	ldaxrb	w3, [x0]
+	cbnz	w3, 2f
 	stxrb	w4, w2, [x0]
 	cbnz	w4, 1b
 	eor	w0, w3, w2
+	ret
+2:	clrex
+	mov	w0, wzr
 	ret
 	SET_SIZE(lock_spin_try)
 
 	ENTRY(ulock_try)
 	mov	w2, #1
 1:	ldaxrb	w3, [x0]
+	cbnz	w3, 2f
 	stxrb	w4, w2, [x0]
 	cbnz	w4, 1b
 	eor	w0, w3, w2
+	ret
+2:	clrex
+	mov	w0, wzr
 	ret
 	SET_SIZE(ulock_try)
 
@@ -157,13 +171,14 @@ ulock_clear(lock_t *lp)
 	ENTRY(lock_set)
 	mov	w2, #LOCK_HELD_VALUE
 1:	ldaxrb	w3, [x0]
+	cbnz	w3, .lock_set_miss
 	stxrb	w4, w2, [x0]
 	cbnz	w4, 1b
-	cbnz	w3, .lock_set_miss
 .lock_set_lockstat_patch_point:
 	ret
 	BR_LOCKSTAT_WRAPPER(x0, LS_LOCK_SET_ACQUIRE)
 .lock_set_miss:
+	clrex
 	b	lock_set_spin
 	SET_SIZE(lock_set)
 
@@ -208,14 +223,15 @@ lock_set_spl(lock_t *lp, int new_pil, u_short *old_pil_addr)
 
 	mov	w4, #LOCK_HELD_VALUE
 1:	ldaxrb	w5, [x0]
+	cbnz	w5, .lock_set_spl_miss
 	stxrb	w6, w4, [x0]
 	cbnz	w6, 1b
-	cbnz	w5, .lock_set_spl_miss
 	strh	w3, [x2]
 .lock_set_spl_lockstat_patch_point:
 	ret
 	BR_LOCKSTAT_WRAPPER(x0, LS_LOCK_SET_SPL_ACQUIRE)
 .lock_set_spl_miss:
+	clrex
 	b	lock_set_spl_spin
 	SET_SIZE(lock_set_spl)
 #endif
