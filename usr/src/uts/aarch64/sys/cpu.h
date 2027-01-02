@@ -20,7 +20,7 @@
  */
 /*
  * Copyright 2017 Hayashi Naoyuki
- * Copyright 2026 Michael van der Westhuizen
+ * Copyright 2027 Michael van der Westhuizen
  */
 
 #ifndef	_SYS_CPU_H
@@ -34,8 +34,28 @@ extern "C" {
 
 #if defined(_KERNEL) && !defined(_ASM)
 
-#define	SMT_PAUSE()	\
-    __asm__ __volatile__("isb":::"memory")
+/*
+ * Pause the CPU.
+ *
+ * The yield instruction is a nop on non-SMT cores and is discarded by the CPU
+ * frontend, so it does not throttle polling on its own.  An isb would throttle,
+ * but only as a side-effect of the expensive pipeline drain.  A counted
+ * dependent loop would hammer away at the branch predictor.
+ *
+ * So, what to do?  Burn roughly the isb latency, about 16 cycles, in a
+ * dependent arithmetic chain with no branches, no loads and no drain.  We keep
+ * a yield as a hint for SMT cores and hypervisors.
+ */
+#define	SMT_PAUSE()							\
+	do {								\
+		ulong_t _pause = 0;					\
+		__asm__ __volatile__(					\
+		    "yield\n"						\
+		    ".rept 16\n"					\
+		    "\tadd %0, %0, #1\n"				\
+		    ".endr"						\
+		    : "+r" (_pause) :: "memory");			\
+	} while (0)
 
 /*
  * Idle state for the cpu_idle_enter/cpu_idle_exit callback framework.
